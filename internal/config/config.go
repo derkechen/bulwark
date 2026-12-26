@@ -15,17 +15,17 @@ import (
 
 // Config 全局配置结构体
 type Config struct {
-	Server      ServerConfig      `yaml:"server"`       // Web 面板服务
-	Log         LogConfig         `yaml:"log"`          // 日志监控
-	Detection   DetectionConfig   `yaml:"detection"`    // 检测配置
-	Ban         BanConfig         `yaml:"ban"`          // 封禁配置
-	Whitelist   WhitelistConfig   `yaml:"whitelist"`    // 白名单
-	Rules       RulesConfig       `yaml:"rules"`        // 规则配置
-	Geo         GeoConfig         `yaml:"geo"`          // IP 归属地
-	Performance PerformanceConfig `yaml:"performance"`  // 性能配置
-	Storage     StorageConfig     `yaml:"storage"`      // 持久化
-	Logging     LoggingConfig     `yaml:"logging"`      // 运行日志
-	Resource    ResourceConfig    `yaml:"resource"`     // 资源限制
+	Server      ServerConfig      `yaml:"server"`      // Web 面板服务
+	Log         LogConfig         `yaml:"log"`         // 日志监控
+	Detection   DetectionConfig   `yaml:"detection"`   // 检测配置
+	Ban         BanConfig         `yaml:"ban"`         // 封禁配置
+	Whitelist   WhitelistConfig   `yaml:"whitelist"`   // 白名单
+	Rules       RulesConfig       `yaml:"rules"`       // 规则配置
+	Geo         GeoConfig         `yaml:"geo"`         // IP 归属地
+	Performance PerformanceConfig `yaml:"performance"` // 性能配置
+	Storage     StorageConfig     `yaml:"storage"`     // 持久化
+	Logging     LoggingConfig     `yaml:"logging"`     // 运行日志
+	Resource    ResourceConfig    `yaml:"resource"`    // 资源限制
 }
 
 // ServerConfig Web 面板服务配置
@@ -46,10 +46,10 @@ type LogConfig struct {
 
 // DetectionConfig 检测配置
 type DetectionConfig struct {
-	Window            string          `yaml:"window"`             // 检测窗口（如 "2h"）
-	AdaptiveThreshold bool            `yaml:"adaptive_threshold"` // 自适应阈值
-	Reputation        ReputationCfg   `yaml:"reputation"`         // 信誉评分
-	ChainDetection    ChainDetectCfg  `yaml:"chain_detection"`    // 攻击链关联
+	Window            string         `yaml:"window"`             // 检测窗口（如 "2h"）
+	AdaptiveThreshold bool           `yaml:"adaptive_threshold"` // 自适应阈值
+	Reputation        ReputationCfg  `yaml:"reputation"`         // 信誉评分
+	ChainDetection    ChainDetectCfg `yaml:"chain_detection"`    // 攻击链关联
 }
 
 // ReputationCfg 信誉评分配置
@@ -76,10 +76,10 @@ type BanConfig struct {
 
 // RateLimitCfg 限速响应配置（分级响应的最低级：警告→限速）
 type RateLimitCfg struct {
-	Enabled    bool   `yaml:"enabled"`     // 是否启用限速
-	Rate       int    `yaml:"rate"`        // 每秒允许请求数（超出丢弃）
-	Burst      int    `yaml:"burst"`       // 突发容量（packets）
-	TTL        string `yaml:"ttl"`         // 限速持续时长
+	Enabled    bool   `yaml:"enabled"`       // 是否启用限速
+	Rate       int    `yaml:"rate"`          // 每秒允许请求数（超出丢弃）
+	Burst      int    `yaml:"burst"`         // 突发容量（packets）
+	TTL        string `yaml:"ttl"`           // 限速持续时长
 	TriggerLvl int    `yaml:"trigger_level"` // 触发限速的封禁级别（1=警告级）
 }
 
@@ -94,10 +94,10 @@ type FirewallConfig struct {
 
 // SegmentBanCfg 段封禁配置
 type SegmentBanCfg struct {
-	Enabled   bool   `yaml:"enabled"`    // 是否启用
-	PrefixV4  int    `yaml:"prefix_v4"`  // IPv4 段前缀
-	Threshold int    `yaml:"threshold"`  // 触发阈值
-	TTL       string `yaml:"ttl"`        // 段封禁时长
+	Enabled   bool   `yaml:"enabled"`   // 是否启用
+	PrefixV4  int    `yaml:"prefix_v4"` // IPv4 段前缀
+	Threshold int    `yaml:"threshold"` // 触发阈值
+	TTL       string `yaml:"ttl"`       // 段封禁时长
 }
 
 // WhitelistConfig 白名单配置
@@ -116,11 +116,11 @@ type RulesConfig struct {
 
 // GeoConfig IP 归属地配置
 type GeoConfig struct {
-	Engine     string        `yaml:"engine"`      // 归属地引擎
-	DataDir    string        `yaml:"data_dir"`    // xdb 数据目录
-	CacheMode  string        `yaml:"cache_mode"`  // file / vindex / memory
-	AutoUpdate GeoUpdateCfg  `yaml:"auto_update"` // 自动更新
-	Policy     GeoPolicyCfg  `yaml:"policy"`      // 地域策略
+	Engine     string       `yaml:"engine"`      // 归属地引擎
+	DataDir    string       `yaml:"data_dir"`    // xdb 数据目录
+	CacheMode  string       `yaml:"cache_mode"`  // file / vindex / memory
+	AutoUpdate GeoUpdateCfg `yaml:"auto_update"` // 自动更新
+	Policy     GeoPolicyCfg `yaml:"policy"`      // 地域策略
 }
 
 // GeoUpdateCfg 归属地数据库自动更新配置
@@ -139,16 +139,16 @@ type GeoPolicyCfg struct {
 
 // PerformanceConfig 性能配置
 type PerformanceConfig struct {
-	Workers       int `yaml:"workers"`         // 解析 worker 数（0=自动）
-	MaxMemoryMB   int `yaml:"max_memory_mb"`   // 内存上限
-	MaxIPs        int `yaml:"max_ips"`         // 最大跟踪 IP 数
-	GCPercent     int `yaml:"gc_percent"`      // GC 激进程度
+	Workers     int `yaml:"workers"`       // 解析 worker 数（0=自动）
+	MaxMemoryMB int `yaml:"max_memory_mb"` // 内存上限
+	MaxIPs      int `yaml:"max_ips"`       // 最大跟踪 IP 数
+	GCPercent   int `yaml:"gc_percent"`    // GC 激进程度
 }
 
 // StorageConfig 持久化配置
 type StorageConfig struct {
-	DataDir string      `yaml:"data_dir"` // 数据目录
-	Backup  BackupCfg   `yaml:"backup"`   // 备份配置
+	DataDir string    `yaml:"data_dir"` // 数据目录
+	Backup  BackupCfg `yaml:"backup"`   // 备份配置
 }
 
 // BackupCfg 备份配置
@@ -170,12 +170,12 @@ type LoggingConfig struct {
 
 // ResourceConfig 资源限制配置
 type ResourceConfig struct {
-	MaxMemoryMB    int `yaml:"max_memory_mb"`     // 内存硬上限
-	MaxCPUPercent  int `yaml:"max_cpu_percent"`   // CPU 软上限
-	MaxIPsTracked  int `yaml:"max_ips_tracked"`   // 滑动窗口最大 IP 数
-	MaxBanEntries  int `yaml:"max_ban_entries"`   // 最大封禁条目
-	GCTargetPct    int `yaml:"gc_target_percent"` // Go GC 目标
-	WorkerCount    int `yaml:"worker_count"`      // 解析 worker 数（0=自动）
+	MaxMemoryMB   int `yaml:"max_memory_mb"`     // 内存硬上限
+	MaxCPUPercent int `yaml:"max_cpu_percent"`   // CPU 软上限
+	MaxIPsTracked int `yaml:"max_ips_tracked"`   // 滑动窗口最大 IP 数
+	MaxBanEntries int `yaml:"max_ban_entries"`   // 最大封禁条目
+	GCTargetPct   int `yaml:"gc_target_percent"` // Go GC 目标
+	WorkerCount   int `yaml:"worker_count"`      // 解析 worker 数（0=自动）
 }
 
 // Load 加载配置（自动检测部署模式，应用环境变量覆盖）
