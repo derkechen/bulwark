@@ -73,7 +73,7 @@ Nginx / Apache 访问日志
 ### 方式一：一键安装脚本（推荐，二进制 + systemd）
 
 ```bash
-curl -fsSL https://get.bulwark.dev/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/derkechen/bulwark/main/install/install.sh | sudo bash
 ```
 
 脚本检测架构（amd64/arm64）→ 下载最新发布二进制到 `/usr/local/bin` → 执行 `bulwark install`（创建目录、生成配置与预置规则、写入并启用 systemd 服务）。
@@ -89,9 +89,14 @@ sudo systemctl status bulwark
 
 ### 方式三：Docker
 
+镜像由 GitHub Actions 在推送 `v*` tag 时自动构建并推送到 GHCR（多架构 amd64/arm64）：
+
 ```bash
-docker compose up -d          # 使用仓库内 docker-compose.yaml
+docker compose up -d          # 拉取 ghcr.io/derkechen/bulwark:latest 并启动
 ```
+
+> ⚠️ 首次发布前 `:latest` 尚不存在，需先打 tag 触发流水线：`git tag v2.0.0 && git push origin v2.0.0`。
+> 若需在镜像发布前本地构建：`make docker`（产出同名 `ghcr.io/derkechen/bulwark:latest`）后再 `docker compose up -d`。
 
 关键点：`network_mode: host` + `NET_ADMIN`/`NET_RAW`/`DAC_READ_SEARCH` 能力，才能操作宿主防火墙并读取宿主日志。与 Nginx Proxy Manager 协同的编排见 [docker-compose.npm.yaml](docker-compose.npm.yaml)。
 

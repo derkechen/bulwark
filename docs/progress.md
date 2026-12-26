@@ -255,3 +255,13 @@
 - ✅ **CLI geo 命令**：`cmd/bulwark/geo.go` 新增 `runGeoCmd`——`bulwark geo <ip>...` 离线查询归属地（复用 internal/geo，过滤 xdb 空占位 "0"），`bulwark geo refresh` 下载更新 xdb（自动建目录）；main.go 新增 geo 分发 + printUsage 说明
 - ✅ 全量验证：交叉编译 Linux/amd64 BUILD_EXIT=0、`go vet ./internal/... ./cmd/...` VET_EXIT=0
 - 📋 下一步：进入 Phase 6（单元测试覆盖率 > 85% + 集成测试 + 性能基准），或继续补全其他功能
+
+### 2026-12-27（修复：补齐实际缺失的 CI/CD 与发布链路）
+
+- ⚠️ **背景**：本文件此前将 `.github/workflows/ci.yml` 标记为“✅ 完成”，但该文件（及整个 `.github` 目录）实际从未存在，导致 Docker 镜像从未推送、GitHub Release 从未发布——`docker-compose`（引用 `ghcr.io/derkechen/bulwark:latest`）与 `install.sh`（下载 Release 二进制）均无法工作。
+- ✅ **新建 CI/CD**：`.github/workflows/ci.yml`（四 job）——`test`（ubuntu 上 `go vet` + `go test -race`，因 engine 含 Linux 专用 syscall）、`build`（交叉编译 linux/amd64 + linux/arm64 并上传产物）、`release`（仅 `v*` tag 触发，创建 GitHub Release，产物名 `bulwark-linux-<arch>` 与 install.sh 约定一致 + checksums）、`docker`（buildx 多架构推送 GHCR：tag → `:x.y.z`/`:x.y`/`:latest`，main → `:main`/`:sha`）。
+- ✅ **修复 `install/install.sh`**：`FALLBACK_VERSION` v1.0.0 → v2.0.0（与 VERSION 一致）；安装 URL 由未搭建的 `get.bulwark.dev` 改为 `raw.githubusercontent.com`；版本解析去掉 GNU grep `-oP`/`\K` 依赖改用可移植 `sed -E`（兼容 busybox）。
+- ✅ **修复 `Makefile`**：`docker` 目标额外打 `$(IMAGE)` GHCR 名（本地构建产物与 compose 引用一致）；`docker-multi` 补上 `--push`（原先无 `--push`/`--load`，多平台构建产物被直接丢弃）。
+- ✅ **新增 `.dockerignore`**：排除 `.git`/`bin`/`dist`/`docs`/`tests`/运行时数据等，精简 `COPY . .` 构建上下文。
+- ✅ **更新文档**：README 与 docs/index.html 的安装 URL 同步；README Docker 章节说明镜像由 CI 发布及首次需打 tag。
+- 📋 下一步：推送后创建首个 tag（`git tag v2.0.0 && git push origin v2.0.0`）触发首次 Release + `:latest` 镜像发布；确认 GHCR Packages 权限已开启。

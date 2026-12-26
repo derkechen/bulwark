@@ -1,0 +1,22 @@
+#==============================================================
+# 磐盾（Bulwark）Git 换行与属性策略
+# 部署目标为 Linux，开发可能在 Windows（core.autocrlf=true）
+# 强制“在 Linux 上直接执行”的文件为 LF，杜绝 CRLF 破坏
+# `curl | sudo bash`、systemd 单元加载与容器内脚本执行
+#==============================================================
+
+# 默认：文本文件在仓库中统一以 LF 存储
+* text=auto
+
+# Linux 上直接执行/加载的文件：工作区也强制 LF
+*.sh        text eol=lf
+*.service   text eol=lf
+Dockerfile  text eol=lf
+
+# 二进制文件：禁止任何换行转换
+*.xdb    binary
+*.png    binary
+*.jpg    binary
+*.ico    binary
+*.woff   binary
+*.woff2  binary

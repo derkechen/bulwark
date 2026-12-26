@@ -1,0 +1,54 @@
+#==============================================================
+# Docker 构建上下文忽略清单
+# 目的：COPY . . 只带编译所需源码，排除产物/文档/运行时数据，缩小上下文、加快构建
+# 保留：go.mod go.sum cmd/ internal/(含 api/web 内嵌资源) docker/entrypoint.sh VERSION
+#==============================================================
+
+# 版本控制与 CI
+.git
+.gitignore
+.github
+
+# 编译产物
+bin
+dist
+*.exe
+*.test
+*.out
+
+# 文档与站点（镜像内不需要）
+docs
+*.md
+LICENSE
+
+# 测试夹具
+tests
+
+# 运行时数据 / compose 挂载卷 / NPM
+config
+data
+logs
+npm
+*.db
+*.db.lock
+*.log
+*.bak
+
+# 覆盖率报告
+coverage.out
+coverage.html
+coverage.txt
+*.coverprofile
+
+# 编排文件（构建镜像本身不需要）
+docker-compose.yaml
+docker-compose.npm.yaml
+Dockerfile
+.dockerignore
+
+# 编辑器 / 系统
+.idea
+.vscode
+.DS_Store
+*.swp
+.codegraph

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #==============================================================
 # 磐盾（Bulwark）一键安装脚本
-# 用法：curl -fsSL https://get.bulwark.dev/install.sh | sudo bash
+# 用法：curl -fsSL https://raw.githubusercontent.com/derkechen/bulwark/main/install/install.sh | sudo bash
 # 职责：检测架构 → 下载发布二进制 → 安装到 /usr/local/bin → 执行 bulwark install
 #==============================================================
 set -euo pipefail
@@ -9,7 +9,7 @@ set -euo pipefail
 REPO="derkechen/bulwark"
 BIN_NAME="bulwark"
 INSTALL_DIR="/usr/local/bin"
-FALLBACK_VERSION="v1.0.0"
+FALLBACK_VERSION="v2.0.0"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 log()  { echo -e "${GREEN}[磐盾]${NC} $*"; }
@@ -50,7 +50,7 @@ fi
 # --- 获取最新版本号 ---
 log "检测最新版本..."
 VERSION="$(fetch_url "https://api.github.com/repos/${REPO}/releases/latest" \
-    | grep -oP '"tag_name":\s*"\K[^"]+' | head -n1 || true)"
+    | grep '"tag_name"' | head -n1 | sed -E 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/' || true)"
 if [ -z "${VERSION:-}" ]; then
     warn "无法获取最新版本，回退到 ${FALLBACK_VERSION}"
     VERSION="$FALLBACK_VERSION"

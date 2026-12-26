@@ -62,15 +62,17 @@ release:
 			go build $(GOFLAGS) -ldflags="$(LDFLAGS)" -o $(DIST)/$(BINARY)-$$os-$$arch $(PKG); \
 	done
 
-## docker: 构建本地 Docker 镜像
+## docker: 构建本地 Docker 镜像（同时打本地名与 GHCR 名，便于 docker-compose 直接引用）
 docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) \
-		-t $(BINARY):$(VERSION) -t $(BINARY):latest .
+		-t $(BINARY):$(VERSION) -t $(BINARY):latest \
+		-t $(IMAGE):$(VERSION) -t $(IMAGE):latest .
 
-## docker-multi: 多架构镜像构建（amd64 + arm64）
+## docker-multi: 多架构镜像构建并推送到 GHCR（需先 docker login ghcr.io；多平台无法 --load 到本地）
 docker-multi:
 	docker buildx build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) \
-		--platform linux/amd64,linux/arm64 -t $(IMAGE):$(VERSION) -t $(IMAGE):latest .
+		--platform linux/amd64,linux/arm64 \
+		-t $(IMAGE):$(VERSION) -t $(IMAGE):latest --push .
 
 ## clean: 清理构建产物
 clean:
