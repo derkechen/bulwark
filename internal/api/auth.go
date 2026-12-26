@@ -2,7 +2,7 @@
 // 安全要点：
 //   - 密码以 bcrypt 哈希存储，绝不落盘明文（配置 auth_pass 优先；留空则首次启动生成随机密码并日志输出一次）
 //   - 用户名/密码使用常量时间比较，防时序攻击
-//   - 登录接口速率限制（5 次/分钟/IP），防暴力破解
+//   - 登录失败速率限制（5 次/分钟/IP），防暴力破解；成功的正常 API 访问不计入
 //   - 写操作（POST/DELETE/PUT）需携带 CSRF Token
 package api
 
@@ -35,6 +35,8 @@ const (
 	storeKeyTOTPSecret   = "web_totp_secret"   // 存储 TOTP 密钥的键（空=未启用）
 	bcryptCost           = 10                  // bcrypt 代价因子
 	defaultAuthUser      = "admin"             // 默认用户名
+	loginMaxTries        = 5                   // 每 IP 每分钟最大失败尝试次数
+	loginWindow          = time.Minute         // 登录限流滑动窗口
 )
 
 // Authenticator 认证器
@@ -45,7 +47,7 @@ type Authenticator struct {
 	store        *store.Store
 	logger       *slog.Logger
 
-	// 登录速率限制（IP → 尝试时间序列）
+	// 登录失败速率限制（IP → 失败时间序列）
 	loginMu    sync.Mutex
 	loginTries map[string][]time.Time
 
@@ -129,7 +131,7 @@ func NewAuthenticator(cfg *config.Config, st *store.Store, logger *slog.Logger) 
 // Middleware Basic Auth 认证中间件
 func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 登录速率限制
+		// 登录速率限制（仅失败尝试计入，避免正常 API 访问触发限流）
 		if !a.allowLogin(r) {
 			writeError(w, http.StatusTooManyRequests, "登录尝试过于频繁，请稍后再试")
 			return
@@ -137,6 +139,7 @@ func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 
 		username, password, ok := r.BasicAuth()
 		if !ok || !a.verify(username, password) {
+			a.recordLoginFailure(r)
 			w.Header().Set("WWW-Authenticate", `Basic realm="磐盾防护面板", charset="UTF-8"`)
 			writeError(w, http.StatusUnauthorized, "认证失败：用户名或密码错误")
 			return
@@ -191,34 +194,41 @@ func (a *Authenticator) Username() string {
 	return a.username
 }
 
-// allowLogin 登录速率限制：每 IP 每分钟最多 5 次失败尝试
+// allowLogin 登录速率限制检查：每 IP 每分钟最多 5 次失败尝试（仅检查不记录）
 func (a *Authenticator) allowLogin(r *http.Request) bool {
 	ip := clientIP(r)
 	now := time.Now()
-	window := time.Minute
-	maxTries := 5
 
 	a.loginMu.Lock()
 	defer a.loginMu.Unlock()
 
-	// 清理窗口外的旧尝试
+	kept := a.pruneLoginTries(ip, now)
+	a.loginTries[ip] = kept
+	return len(kept) < loginMaxTries
+}
+
+// recordLoginFailure 记录一次认证失败（仅失败时调用）
+func (a *Authenticator) recordLoginFailure(r *http.Request) {
+	ip := clientIP(r)
+	now := time.Now()
+
+	a.loginMu.Lock()
+	defer a.loginMu.Unlock()
+
+	kept := a.pruneLoginTries(ip, now)
+	a.loginTries[ip] = append(kept, now)
+}
+
+// pruneLoginTries 清理窗口外的旧失败记录（调用方需持有 loginMu）
+func (a *Authenticator) pruneLoginTries(ip string, now time.Time) []time.Time {
 	tries := a.loginTries[ip]
 	kept := tries[:0]
 	for _, t := range tries {
-		if now.Sub(t) < window {
+		if now.Sub(t) < loginWindow {
 			kept = append(kept, t)
 		}
 	}
-
-	if len(kept) >= maxTries {
-		a.loginTries[ip] = kept
-		return false
-	}
-
-	// 记录本次尝试
-	kept = append(kept, now)
-	a.loginTries[ip] = kept
-	return true
+	return kept
 }
 
 // ChangePassword 修改密码（bcrypt 哈希后存储）
