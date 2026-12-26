@@ -21,6 +21,10 @@ services:
       - BULWARK_FIREWALL_CHAIN=DOCKER-USER
       # 面板默认仅监听本机，如需外网访问请自行改 0.0.0.0 并加认证
       - BULWARK_WEB_LISTEN=127.0.0.1:9090
+      # Web 面板登录用户名/密码：可用 .env 或宿主环境变量覆盖；上线前请改为自己的强密码（至少 8 位）
+      # 密码留空则回退为首启随机密码（仅容器日志打印一次：docker logs bulwark）
+      - BULWARK_WEB_USER=${BULWARK_WEB_USER:-admin}
+      - BULWARK_WEB_PASS=${BULWARK_WEB_PASS:-bulwark123456}
       - BULWARK_LOG_LEVEL=info
     volumes:
       - ./config:/config              # 配置与规则

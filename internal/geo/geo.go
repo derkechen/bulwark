@@ -38,15 +38,15 @@ const (
 
 // Engine 地域引擎
 type Engine struct {
-	searcher *Searcher      // xdb 查询器（可热替换）
-	cache    map[string]*cacheEntry // IP → 归属地缓存
-	cacheMu  sync.RWMutex
-	maxCache int            // 缓存上限（LRU 淘汰）
-	policy   Policy
-	logger   *slog.Logger
-	xdbPath  string
+	searcher  *Searcher              // xdb 查询器（可热替换）
+	cache     map[string]*cacheEntry // IP → 归属地缓存
+	cacheMu   sync.RWMutex
+	maxCache  int // 缓存上限（LRU 淘汰）
+	policy    Policy
+	logger    *slog.Logger
+	xdbPath   string
 	updateURL string       // xdb 更新源（手动/自动刷新使用）
-	mu       sync.RWMutex // 保护 searcher 热替换
+	mu        sync.RWMutex // 保护 searcher 热替换
 }
 
 // cacheEntry 缓存条目
@@ -57,11 +57,11 @@ type cacheEntry struct {
 
 // Config 地域引擎配置
 type Config struct {
-	XdbPath   string   // xdb 文件路径
-	MaxCache  int      // 缓存上限
-	Policy    Policy   // 地域策略
+	XdbPath   string // xdb 文件路径
+	MaxCache  int    // 缓存上限
+	Policy    Policy // 地域策略
 	Logger    *slog.Logger
-	UpdateURL string   // xdb 更新源（空则手动刷新时用官方默认）
+	UpdateURL string // xdb 更新源（空则手动刷新时用官方默认）
 }
 
 // NewEngine 创建地域引擎（xdb 不存在时降级为仅缓存空结果）
@@ -70,11 +70,11 @@ func NewEngine(cfg Config) (*Engine, error) {
 		cfg.MaxCache = 65536
 	}
 	e := &Engine{
-		cache:    make(map[string]*cacheEntry),
-		maxCache: cfg.MaxCache,
-		policy:   cfg.Policy,
-		logger:   cfg.Logger,
-		xdbPath:  cfg.XdbPath,
+		cache:     make(map[string]*cacheEntry),
+		maxCache:  cfg.MaxCache,
+		policy:    cfg.Policy,
+		logger:    cfg.Logger,
+		xdbPath:   cfg.XdbPath,
 		updateURL: cfg.UpdateURL,
 	}
 

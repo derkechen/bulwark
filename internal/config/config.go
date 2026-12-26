@@ -32,7 +32,7 @@ type Config struct {
 type ServerConfig struct {
 	Listen   string `yaml:"listen"`    // 监听地址（默认 127.0.0.1:9090）
 	AuthUser string `yaml:"auth_user"` // Basic Auth 用户名
-	AuthPass string `yaml:"auth_pass"` // Basic Auth 密码（首次启动自动生成）
+	AuthPass string `yaml:"auth_pass"` // Basic Auth 密码（设置后生效；留空首次启动自动生成）
 	TLS      bool   `yaml:"tls"`       // 是否启用 HTTPS
 }
 
@@ -387,6 +387,12 @@ func applyEnvOverrides(cfg *Config) {
 	}
 	if v := os.Getenv("BULWARK_WEB_LISTEN"); v != "" {
 		cfg.Server.Listen = v
+	}
+	if v := os.Getenv("BULWARK_WEB_USER"); v != "" {
+		cfg.Server.AuthUser = v
+	}
+	if v := os.Getenv("BULWARK_WEB_PASS"); v != "" {
+		cfg.Server.AuthPass = v
 	}
 	if v := os.Getenv("BULWARK_FIREWALL_CHAIN"); v != "" {
 		cfg.Ban.Firewall.Chain = v

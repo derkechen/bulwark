@@ -29,6 +29,8 @@ bulwark rules init                  # 生成预置规则文件
 | `BULWARK_LOGS` | `log.directories` | 被监控的日志目录 |
 | `BULWARK_GEO` | `geo.data_dir` | ip2region xdb 目录 |
 | `BULWARK_WEB_LISTEN` | `server.listen` | Web 面板监听地址 |
+| `BULWARK_WEB_USER` | `server.auth_user` | Web 面板登录用户名 |
+| `BULWARK_WEB_PASS` | `server.auth_pass` | Web 面板登录密码（至少 8 位） |
 | `BULWARK_FIREWALL_CHAIN` | `ban.firewall.chain` | 防火墙链 |
 | `BULWARK_FIREWALL_BACKEND` | `ban.firewall.backend` | 防火墙后端 |
 | `BULWARK_LOG_LEVEL` | `logging.level` | 运行日志级别 |
@@ -39,7 +41,7 @@ bulwark rules init                  # 生成预置规则文件
 server:
   listen: 127.0.0.1:9090   # 监听地址；默认仅本机，外网访问改 0.0.0.0 并启用认证
   auth_user: admin         # Basic Auth 用户名
-  auth_pass: ""            # 密码；留空则首次启动自动生成（见 journalctl / 配置回写）
+  auth_pass: ""            # 密码；设置后（至少 8 位）立即生效，留空则首次启动自动生成（见启动日志）
   tls: false               # 是否启用 HTTPS
 ```
 

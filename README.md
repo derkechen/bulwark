@@ -100,7 +100,7 @@ docker compose up -d          # 拉取 ghcr.io/derkechen/bulwark:latest 并启�
 
 关键点：`network_mode: host` + `NET_ADMIN`/`NET_RAW`/`DAC_READ_SEARCH` 能力，才能操作宿主防火墙并读取宿主日志。与 Nginx Proxy Manager 协同的编排见 [docker-compose.npm.yaml](docker-compose.npm.yaml)。
 
-安装完成后访问 Web 面板：`http://<服务器IP>:9090`（默认仅监听 `127.0.0.1`，外网访问请改 `BULWARK_WEB_LISTEN` 并启用认证；首次登录密码见配置 `auth_pass` 或 `journalctl -u bulwark`）。
+安装完成后访问 Web 面板：`http://<服务器IP>:9090`（默认仅监听 `127.0.0.1`，外网访问请改 `BULWARK_WEB_LISTEN` 并启用认证；登录用户名/密码通过 `BULWARK_WEB_USER`/`BULWARK_WEB_PASS` 或配置 `auth_user`/`auth_pass` 设定，未设定则首启生成随机密码并见 `journalctl -u bulwark` / `docker logs`）。
 
 ## ⚙️ 配置
 

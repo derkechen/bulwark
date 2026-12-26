@@ -1,6 +1,6 @@
 // 认证与安全：Basic Auth（bcrypt 密码哈希）+ 登录速率限制 + CSRF Token
 // 安全要点：
-//   - 密码以 bcrypt 哈希存储，绝不落盘明文（首次启动生成随机密码并日志输出一次）
+//   - 密码以 bcrypt 哈希存储，绝不落盘明文（配置 auth_pass 优先；留空则首次启动生成随机密码并日志输出一次）
 //   - 用户名/密码使用常量时间比较，防时序攻击
 //   - 登录接口速率限制（5 次/分钟/IP），防暴力破解
 //   - 写操作（POST/DELETE/PUT）需携带 CSRF Token
@@ -55,7 +55,7 @@ type Authenticator struct {
 	totpPending string // 设置中待确认的密钥（仅内存态，确认前不强制校验）
 }
 
-// NewAuthenticator 创建认证器：加载已有密码哈希，或首次生成随机密码
+// NewAuthenticator 创建认证器：配置 auth_pass 优先，否则加载已有密码哈希，或首次生成随机密码
 func NewAuthenticator(cfg *config.Config, st *store.Store, logger *slog.Logger) (*Authenticator, error) {
 	a := &Authenticator{
 		username:   cfg.Server.AuthUser,
@@ -77,6 +77,23 @@ func NewAuthenticator(cfg *config.Config, st *store.Store, logger *slog.Logger) 
 		}
 		if sec, err := st.GetConfigItem(storeKeyTOTPSecret); err == nil && sec != "" {
 			a.totpSecret = sec
+		}
+	}
+
+	// 配置指定密码（auth_pass，可由环境变量注入）优先于存储哈希，
+	// 便于 docker-compose 等场景在部署时直接设定登录密码
+	if cfg.Server.AuthPass != "" {
+		if len(cfg.Server.AuthPass) < 8 {
+			logger.Warn("配置 auth_pass 长度不足 8 位，已忽略，改用存储或随机密码")
+		} else {
+			hash, err := bcrypt.GenerateFromPassword([]byte(cfg.Server.AuthPass), bcryptCost)
+			if err != nil {
+				return nil, err
+			}
+			a.passwordHash = hash
+			if st != nil {
+				st.PutConfigItem(storeKeyPasswordHash, string(hash))
+			}
 		}
 	}
 
