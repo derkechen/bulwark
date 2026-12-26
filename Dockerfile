@@ -32,7 +32,7 @@ FROM alpine:3.20 AS geo-downloader
 RUN apk add --no-cache curl
 RUN mkdir -p /geo && \
     curl -fsSL -o /geo/ip2region.xdb \
-      "https://github.com/lionsoul2014/ip2region/raw/master/data/ip2region.xdb"
+      "https://raw.githubusercontent.com/lionsoul2014/ip2region/master/data/ip2region_v4.xdb"
 
 # === 阶段 3：最终运行镜像 ===
 FROM alpine:3.20

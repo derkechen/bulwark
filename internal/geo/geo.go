@@ -18,8 +18,8 @@ import (
 	"time"
 )
 
-// DefaultXdbURL ip2region 官方 xdb 数据库下载地址（未配置自定义源时使用）
-const DefaultXdbURL = "https://github.com/lionsoul2014/ip2region/raw/master/data/ip2region.xdb"
+// DefaultXdbURL ip2region 官方 IPv4 xdb 数据库下载地址（data/ip2region_v4.xdb；未配置自定义源时使用）
+const DefaultXdbURL = "https://raw.githubusercontent.com/lionsoul2014/ip2region/master/data/ip2region_v4.xdb"
 
 // Policy 地域策略
 type Policy struct {
