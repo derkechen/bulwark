@@ -24,23 +24,23 @@ const (
 
 // Manager 防火墙管理器
 type Manager struct {
-	backend   Backend       // 实际使用的后端
-	chain     string        // 防火墙链名
-	table     string        // nftables 表名
-	batchSize int           // 批量提交大小
-	flushInt  time.Duration // 最大等待时间
+	backend   Backend         // 实际使用的后端
+	chain     string          // 防火墙链名
+	table     string          // nftables 表名
+	batchSize int             // 批量提交大小
+	flushInt  time.Duration   // 最大等待时间
 	whitelist map[string]bool // 白名单（快速查找）
 	wlMu      sync.RWMutex
 
-	pendingBans   []BanRequest // 待提交的封禁请求
-	pendingMu     sync.Mutex
-	lastFlush     time.Time
+	pendingBans []BanRequest // 待提交的封禁请求
+	pendingMu   sync.Mutex
+	lastFlush   time.Time
 
 	// 限速状态（iptables 降级需要记录速率与到期）
-	rlRate       int                 // 限速速率（req/s）
-	rlBurst      int                 // 突发容量
-	throttleExp  map[string]time.Time // 被限速 IP 的到期时间（iptables TTL 模拟）
-	throttleMu   sync.Mutex
+	rlRate      int                  // 限速速率（req/s）
+	rlBurst     int                  // 突发容量
+	throttleExp map[string]time.Time // 被限速 IP 的到期时间（iptables TTL 模拟）
+	throttleMu  sync.Mutex
 
 	logger *slog.Logger
 	ctx    context.Context
@@ -50,10 +50,10 @@ type Manager struct {
 
 // BanRequest 封禁请求
 type BanRequest struct {
-	IP        string        // IP 地址
-	TTL       time.Duration // 封禁时长（0=永久）
-	Reason    string        // 封禁原因
-	IsIPv6    bool          // 是否为 IPv6
+	IP     string        // IP 地址
+	TTL    time.Duration // 封禁时长（0=永久）
+	Reason string        // 封禁原因
+	IsIPv6 bool          // 是否为 IPv6
 }
 
 // UnbanRequest 解封请求
@@ -74,16 +74,16 @@ func NewManager(backend Backend, chain, table string, batchSize int, flushInterv
 	ctx, cancel := context.WithCancel(context.Background())
 
 	m := &Manager{
-		backend:   actual,
-		chain:     chain,
-		table:     table,
-		batchSize: batchSize,
-		flushInt:  flushInterval,
-		whitelist: make(map[string]bool),
-		logger:    logger,
-		ctx:       ctx,
-		cancel:    cancel,
-		lastFlush: time.Now(),
+		backend:     actual,
+		chain:       chain,
+		table:       table,
+		batchSize:   batchSize,
+		flushInt:    flushInterval,
+		whitelist:   make(map[string]bool),
+		logger:      logger,
+		ctx:         ctx,
+		cancel:      cancel,
+		lastFlush:   time.Now(),
 		throttleExp: make(map[string]time.Time),
 	}
 
@@ -262,23 +262,22 @@ func (m *Manager) Flush() {
 // flushNftables 使用 nft 命令批量添加封禁（原子事务）
 func (m *Manager) flushNftables(batch []BanRequest) error {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("table inet %s {\n", m.table))
 
 	for _, req := range batch {
 		setName := "banned_v4"
 		if req.IsIPv6 {
 			setName = "banned_v6"
 		}
-		// 带超时的 set 元素添加
+		// add element 是顶层语句：add element inet <table> <set> { ... }
+		// 注：不使用元素 comment（旧版 nft 不支持 set comment flag），封禁原因保留在存储层/面板
 		if req.TTL > 0 {
-			sb.WriteString(fmt.Sprintf("  add element %s { %s timeout %s comment \"%s\" }\n",
-				setName, req.IP, formatDuration(req.TTL), truncate(req.Reason, 60)))
+			sb.WriteString(fmt.Sprintf("add element inet %s %s { %s timeout %s }\n",
+				m.table, setName, req.IP, formatDuration(req.TTL)))
 		} else {
-			sb.WriteString(fmt.Sprintf("  add element %s { %s comment \"%s\" }\n",
-				setName, req.IP, truncate(req.Reason, 60)))
+			sb.WriteString(fmt.Sprintf("add element inet %s %s { %s }\n",
+				m.table, setName, req.IP))
 		}
 	}
-	sb.WriteString("}\n")
 
 	cmd := exec.Command("nft", "-f", "-")
 	cmd.Stdin = strings.NewReader(sb.String())
@@ -359,7 +358,7 @@ func (m *Manager) Cleanup() {
 
 // Shutdown 关闭防火墙管理器
 func (m *Manager) Shutdown() {
-	m.Flush()  // 提交剩余
+	m.Flush()   // 提交剩余
 	m.Cleanup() // 清理规则
 	m.cancel()
 }
@@ -457,8 +456,12 @@ func formatDuration(d time.Duration) string {
 // truncate 截断字符串到指定长度
 func truncate(s string, maxLen int) string {
 	s = strings.ReplaceAll(s, `"`, "'") // 移除引号避免注入
+	s = strings.ReplaceAll(s, `\`, "/") // 反斜杠会破坏 nft 字符串字面量
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
 	if len(s) > maxLen {
-		return s[:maxLen]
+		// 按 rune 边界截断，避免切断多字节字符产生非法 UTF-8 导致 nft 解析失败
+		s = strings.ToValidUTF8(s[:maxLen], "")
 	}
 	return s
 }

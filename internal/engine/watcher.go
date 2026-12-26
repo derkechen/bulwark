@@ -77,16 +77,7 @@ func NewWatcher(dirs []string, st *store.Store, logger *slog.Logger, outputCh ch
 func (w *Watcher) Run(ctx context.Context) error {
 	w.logger.Info("日志监听器启动", "目录数", len(w.dirs))
 
-	// 添加监听目录
-	for _, dir := range w.dirs {
-		if err := w.fsWatcher.Add(dir); err != nil {
-			w.logger.Warn("添加监听目录失败", "目录", dir, "错误", err)
-			continue
-		}
-		w.logger.Info("已监听目录", "路径", dir)
-	}
-
-	// 初始扫描：发现已存在的日志文件，恢复游标
+	// 初始扫描：递归发现已存在的日志文件（含子目录），恢复游标并添加监听
 	w.initialScan()
 
 	// 事件循环
@@ -122,20 +113,30 @@ func (w *Watcher) Run(ctx context.Context) error {
 func (w *Watcher) handleEvent(event fsnotify.Event) {
 	path := event.Name
 
-	// 忽略非日志文件
-	if !w.isLogFile(path) {
-		return
-	}
-
 	switch {
 	case event.Has(fsnotify.Create):
+		// 新建子目录：递归添加监听（fsnotify 不递归监听子目录）
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			w.logger.Debug("发现新子目录", "路径", path)
+			w.addWatchDir(path, 1)
+			return
+		}
+		if !w.isLogFile(path) {
+			return
+		}
 		w.logger.Debug("发现新日志文件", "路径", path)
 		w.trackFile(path)
 
 	case event.Has(fsnotify.Write):
+		if !w.isLogFile(path) {
+			return
+		}
 		w.readNewLines(path)
 
 	case event.Has(fsnotify.Rename):
+		if !w.isLogFile(path) {
+			return
+		}
 		w.logger.Debug("日志文件轮转（rename）", "路径", path)
 		w.handleRotation(path)
 
@@ -144,25 +145,47 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 	}
 }
 
-// initialScan 初始扫描：发现已存在的日志文件并恢复游标
+// maxWatchDepth 子目录递归监听的最大深度，防止深层目录树耗尽 inotify 配额
+const maxWatchDepth = 4
+
+// initialScan 初始扫描：递归发现已存在的日志文件并恢复游标
 func (w *Watcher) initialScan() {
 	for _, dir := range w.dirs {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			w.logger.Warn("扫描目录失败", "目录", dir, "错误", err)
-			continue
-		}
-		for _, entry := range entries {
-			if entry.IsDir() {
-				continue
-			}
-			path := filepath.Join(dir, entry.Name())
-			if w.isLogFile(path) {
-				w.trackFile(path)
-			}
-		}
+		w.addWatchDir(dir, 0)
 	}
 	w.logger.Info("初始扫描完成", "跟踪文件数", len(w.files))
+}
+
+// addWatchDir 递归添加目录监听并跟踪其中的日志文件
+// 注意：符号链接目录不递归（ReadDir 中非 IsDir），避免循环引用
+func (w *Watcher) addWatchDir(dir string, depth int) {
+	if err := w.fsWatcher.Add(dir); err != nil {
+		w.logger.Warn("添加监听目录失败", "目录", dir, "错误", err)
+		return
+	}
+	if depth == 0 {
+		w.logger.Info("已监听目录", "路径", dir)
+	} else {
+		w.logger.Debug("已监听子目录", "路径", dir)
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		w.logger.Warn("扫描目录失败", "目录", dir, "错误", err)
+		return
+	}
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.Name())
+		if entry.IsDir() {
+			if depth < maxWatchDepth {
+				w.addWatchDir(path, depth+1)
+			}
+			continue
+		}
+		if w.isLogFile(path) {
+			w.trackFile(path)
+		}
+	}
 }
 
 // trackFile 开始跟踪一个日志文件（恢复游标或从头开始）
