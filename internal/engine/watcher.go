@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/derkechen/bulwark/internal/store"
@@ -24,16 +23,16 @@ import (
 
 // Watcher 日志文件监听器
 type Watcher struct {
-	dirs       []string           // 监听的日志目录列表
-	fsWatcher  *fsnotify.Watcher  // inotify 封装
-	store      *store.Store       // 持久化（游标）
+	dirs       []string          // 监听的日志目录列表
+	fsWatcher  *fsnotify.Watcher // inotify 封装
+	store      *store.Store      // 持久化（游标）
 	logger     *slog.Logger
-	outputCh   chan<- RawLogLine  // 输出通道：新日志行发送给解析引擎
+	outputCh   chan<- RawLogLine // 输出通道：新日志行发送给解析引擎
 	mu         sync.RWMutex
 	files      map[string]*fileState // 当前跟踪的文件状态
-	maxSizeMB  int                // 单文件最大处理大小
-	includeRot bool               // 是否包含轮转文件
-	cursorTick *time.Ticker       // 定时持久化游标
+	maxSizeMB  int                   // 单文件最大处理大小
+	includeRot bool                  // 是否包含轮转文件
+	cursorTick *time.Ticker          // 定时持久化游标
 }
 
 // RawLogLine 原始日志行（传递给解析引擎）
@@ -179,7 +178,7 @@ func (w *Watcher) trackFile(path string) {
 	if err != nil {
 		return
 	}
-	inode := getInode(info)
+	inode := getInode(path, info)
 
 	// 尝试从数据库恢复游标
 	var offset int64
@@ -363,9 +362,9 @@ func (w *Watcher) isLogFile(path string) bool {
 
 	// 主日志文件匹配
 	logPatterns := []string{
-		"access.log", "error.log",           // Nginx / Apache
-		"access_log", "error_log",           // Nginx 备选命名
-		".log",                              // 通用日志后缀
+		"access.log", "error.log", // Nginx / Apache
+		"access_log", "error_log", // Nginx 备选命名
+		".log", // 通用日志后缀
 	}
 	for _, p := range logPatterns {
 		if strings.Contains(name, p) {
@@ -374,12 +373,4 @@ func (w *Watcher) isLogFile(path string) bool {
 	}
 
 	return false
-}
-
-// getInode 获取文件 inode 号（Linux）
-func getInode(info os.FileInfo) uint64 {
-	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
-		return stat.Ino
-	}
-	return 0
 }
