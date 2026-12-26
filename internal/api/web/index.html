@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>磐盾防护面板</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <span class="logo">🛡️</span>
+            <span class="title">磐盾防护面板</span>
+            <span class="subtitle">Bulwark</span>
+        </div>
+        <div class="topbar-right">
+            <input type="text" id="totp-code" class="input input-sm totp-input" placeholder="动态口令" maxlength="6" inputmode="numeric" style="display:none" title="已启用 TOTP 二次验证：执行封禁/解封/规则编辑等写操作前请先填写当前 6 位动态口令">
+            <span id="status-badge" class="badge badge-ok">● 加载中</span>
+            <span id="version-badge" class="badge"></span>
+        </div>
+    </header>
+
+    <div class="layout">
+        <nav class="sidebar">
+            <a href="#" class="nav-item active" data-page="dashboard">📊 概览</a>
+            <a href="#" class="nav-item" data-page="bans">🛡️ 封禁</a>
+            <a href="#" class="nav-item" data-page="observation">👁️ 观察</a>
+            <a href="#" class="nav-item" data-page="whitelist">✅ 白名单</a>
+            <a href="#" class="nav-item" data-page="rules">📋 规则</a>
+            <a href="#" class="nav-item" data-page="geo">🌐 归属地</a>
+            <a href="#" class="nav-item" data-page="config">⚙️ 配置</a>
+            <a href="#" class="nav-item" data-page="health">🏥 诊断</a>
+        </nav>
+
+        <main class="content">
+            <!-- 概览 -->
+            <section id="page-dashboard" class="page active">
+                <div class="cards" id="stat-cards"></div>
+                <div class="panel">
+                    <h3>攻击类型分布</h3>
+                    <div id="attack-dist" class="dist-bars"></div>
+                </div>
+                <div class="panel">
+                    <h3>运行信息</h3>
+                    <div id="runtime-info" class="kv-grid"></div>
+                </div>
+            </section>
+
+            <!-- 封禁 -->
+            <section id="page-bans" class="page">
+                <div class="toolbar">
+                    <input type="text" id="ban-search" placeholder="搜索 IP 或原因..." class="input">
+                    <button id="ban-refresh" class="btn">刷新</button>
+                    <span class="spacer"></span>
+                    <input type="text" id="manual-ip" placeholder="IP 地址" class="input">
+                    <input type="text" id="manual-reason" placeholder="封禁原因" class="input">
+                    <input type="text" id="manual-ttl" placeholder="时长(如24h)" class="input input-sm">
+                    <button id="manual-ban" class="btn btn-danger">手动封禁</button>
+                </div>
+                <div class="panel">
+                    <table class="table">
+                        <thead>
+                            <tr><th>IP</th><th>原因</th><th>归属地</th><th>信誉分</th><th>封禁时间</th><th>过期</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="bans-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 观察 -->
+            <section id="page-observation" class="page">
+                <div class="toolbar">
+                    <button id="obs-refresh" class="btn">刷新</button>
+                    <span class="hint">仅告警未封禁的可疑 IP，按信誉分升序（越可疑越靠前）</span>
+                </div>
+                <div class="panel">
+                    <table class="table">
+                        <thead>
+                            <tr><th>IP</th><th>请求数</th><th>4xx</th><th>5xx</th><th>恶意路径</th><th>登录</th><th>信誉分</th><th>等级</th><th>归属地</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="obs-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 白名单 -->
+            <section id="page-whitelist" class="page">
+                <div class="toolbar">
+                    <button id="wl-refresh" class="btn">刷新</button>
+                    <span class="spacer"></span>
+                    <input type="text" id="wl-ip" placeholder="IP 或 CIDR（如 1.2.3.4 或 10.0.0.0/8）" class="input">
+                    <input type="text" id="wl-reason" placeholder="加白原因" class="input">
+                    <button id="wl-add" class="btn btn-primary">加入白名单</button>
+                </div>
+                <div class="panel">
+                    <span class="hint">内置/配置白名单为只读；运行时添加的条目持久化保存，加白单一 IP 会自动解除其现有封禁（零误封兜底）。写操作需在顶栏填写动态口令（若已启用 TOTP）。</span>
+                    <table class="table">
+                        <thead>
+                            <tr><th>IP / CIDR</th><th>来源</th><th>原因</th><th>添加时间</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="wl-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 规则 -->
+            <section id="page-rules" class="page">
+                <div class="toolbar">
+                    <button id="rules-refresh" class="btn">刷新</button>
+                    <button id="rule-new" class="btn btn-primary" style="display:none">+ 新建规则</button>
+                    <span id="rules-count" class="hint"></span>
+                    <span id="rules-editable-hint" class="hint" style="display:none">未配置 rules.file，规则为只读</span>
+                </div>
+
+                <!-- 规则编辑器（默认隐藏） -->
+                <div class="panel" id="rule-editor" style="display:none">
+                    <h3 id="rule-editor-title">新建规则</h3>
+                    <div class="form-grid">
+                        <label class="form-field"><span>名称 *</span><input type="text" id="re-name" class="input" placeholder="规则唯一名称"></label>
+                        <label class="form-field"><span>类型 *</span>
+                            <select id="re-type" class="input">
+                                <option value="path">path 路径</option>
+                                <option value="user_agent">user_agent UA</option>
+                                <option value="status">status 状态码</option>
+                                <option value="composite">composite 组合(AND)</option>
+                            </select>
+                        </label>
+                        <label class="form-field"><span>动作 *</span>
+                            <select id="re-action" class="input">
+                                <option value="ban">ban 封禁</option>
+                                <option value="throttle">throttle 限速</option>
+                                <option value="log">log 仅记录</option>
+                            </select>
+                        </label>
+                        <label class="form-field"><span>阈值</span><input type="number" id="re-threshold" class="input" min="1" placeholder="窗口内命中次数，默认1"></label>
+                        <label class="form-field"><span>窗口</span><input type="text" id="re-window" class="input" placeholder="如 5m，默认5m"></label>
+                        <label class="form-field"><span>TTL</span><input type="text" id="re-ttl" class="input" placeholder="如 72h，默认1h"></label>
+                        <label class="form-field"><span>严重度</span><input type="number" id="re-severity" class="input" min="1" max="5" placeholder="1-5，默认3"></label>
+                        <label class="form-field"><span>路径(逗号分隔)</span><input type="text" id="re-paths" class="input" placeholder="/wp-admin,/phpmyadmin"></label>
+                        <label class="form-field"><span>User-Agent(逗号分隔)</span><input type="text" id="re-ua" class="input" placeholder="sqlmap,nikto"></label>
+                        <label class="form-field"><span>状态码(逗号分隔)</span><input type="text" id="re-status" class="input" placeholder="404,403"></label>
+                        <label class="form-field"><span>方法(逗号分隔)</span><input type="text" id="re-methods" class="input" placeholder="GET,POST"></label>
+                        <label class="form-field form-check"><input type="checkbox" id="re-enabled" checked><span>启用该规则</span></label>
+                    </div>
+                    <div class="toolbar" style="margin-top:14px;margin-bottom:0">
+                        <button id="rule-save" class="btn btn-primary">保存规则</button>
+                        <button id="rule-cancel" class="btn">取消</button>
+                        <span class="spacer"></span>
+                        <span class="hint">保存前请在顶栏填写「动态口令」（若已启用 TOTP）</span>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <table class="table">
+                        <thead>
+                            <tr><th>名称</th><th>类型</th><th>阈值</th><th>窗口</th><th>动作</th><th>TTL</th><th>严重度</th><th>启用</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="rules-tbody"></tbody>
+                    </table>
+                </div>
+                <div class="panel">
+                    <h3>规则测试</h3>
+                    <div class="toolbar">
+                        <input type="text" id="test-path" placeholder="路径 (如 /wp-admin)" class="input">
+                        <input type="text" id="test-ua" placeholder="User-Agent" class="input">
+                        <input type="number" id="test-status" placeholder="状态码" class="input input-sm">
+                        <button id="test-run" class="btn">测试命中</button>
+                    </div>
+                    <pre id="test-result" class="code-block"></pre>
+                </div>
+            </section>
+
+            <!-- 归属地 -->
+            <section id="page-geo" class="page">
+                <div class="panel">
+                    <h3>地域引擎状态</h3>
+                    <div id="geo-status" class="kv-grid"></div>
+                    <div class="toolbar" style="margin-bottom:0">
+                        <button id="geo-refresh" class="btn">立即更新数据库</button>
+                        <span class="hint">从配置源下载最新 xdb 并热替换（无需重启）</span>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3>IP 归属地查询</h3>
+                    <div class="toolbar">
+                        <input type="text" id="geo-ip" placeholder="输入 IP 地址" class="input">
+                        <button id="geo-lookup" class="btn">查询</button>
+                    </div>
+                    <div id="geo-result" class="kv-grid"></div>
+                </div>
+            </section>
+
+            <!-- 配置 -->
+            <section id="page-config" class="page">
+                <div class="toolbar">
+                    <button id="config-refresh" class="btn">刷新</button>
+                    <span class="hint">表单化编辑常用配置，保存后写入 config.yaml 并热加载</span>
+                </div>
+
+                <!-- 安全设置：TOTP 二次验证 -->
+                <div class="panel">
+                    <h3>🔐 TOTP 二次验证</h3>
+                    <div id="totp-status" class="kv-grid" style="margin-bottom:14px"></div>
+                    <div class="toolbar" id="totp-enable-bar" style="margin-bottom:0">
+                        <button id="totp-setup" class="btn btn-primary">生成密钥并启用</button>
+                        <span class="hint">启用后，封禁/解封/规则编辑等写操作需额外提供动态口令</span>
+                    </div>
+                    <div id="totp-provision" style="display:none;margin-top:14px">
+                        <div class="kv-grid">
+                            <div class="kv"><span class="k">密钥(手动录入)</span><span class="v" id="totp-secret" style="font-family:monospace;word-break:break-all"></span></div>
+                            <div class="kv"><span class="k">otpauth URI</span><span class="v" id="totp-uri" style="font-family:monospace;word-break:break-all"></span></div>
+                        </div>
+                        <div class="toolbar" style="margin-top:12px;margin-bottom:0">
+                            <input type="text" id="totp-confirm-code" class="input input-sm" placeholder="6位动态口令" maxlength="6" inputmode="numeric">
+                            <button id="totp-confirm" class="btn btn-primary">确认启用</button>
+                            <button id="totp-cancel" class="btn">取消</button>
+                        </div>
+                    </div>
+                    <div id="totp-disable-area" class="toolbar" style="display:none;margin-bottom:0">
+                        <input type="text" id="totp-disable-code" class="input input-sm" placeholder="6位动态口令" maxlength="6" inputmode="numeric">
+                        <button id="totp-disable" class="btn btn-danger">关闭 TOTP</button>
+                    </div>
+                </div>
+
+                <!-- 常用配置表单化编辑 -->
+                <div class="panel">
+                    <h3>⚙️ 常用配置编辑</h3>
+                    <div class="form-grid">
+                        <label>Web 监听地址<input type="text" id="cfg-web-listen" class="input" placeholder="127.0.0.1:9090"></label>
+                        <label>认证用户名<input type="text" id="cfg-auth-user" class="input" placeholder="admin"></label>
+                        <label>检测窗口<input type="text" id="cfg-detection-window" class="input" placeholder="2h"></label>
+                        <label>日志级别
+                            <select id="cfg-log-level" class="input">
+                                <option value="debug">debug</option>
+                                <option value="info">info</option>
+                                <option value="warn">warn</option>
+                                <option value="error">error</option>
+                            </select>
+                        </label>
+                        <label>默认封禁时长<input type="text" id="cfg-default-ttl" class="input" placeholder="24h"></label>
+                        <label>最大封禁时长<input type="text" id="cfg-max-ttl" class="input" placeholder="0=永久"></label>
+                        <label>防火墙后端
+                            <select id="cfg-fw-backend" class="input">
+                                <option value="auto">auto</option>
+                                <option value="nftables">nftables</option>
+                                <option value="iptables">iptables</option>
+                            </select>
+                        </label>
+                        <label>防火墙链<input type="text" id="cfg-fw-chain" class="input" placeholder="BULWARK"></label>
+                        <label>限速速率(次/秒)<input type="number" id="cfg-rl-rate" class="input" min="1"></label>
+                        <label>限速突发<input type="number" id="cfg-rl-burst" class="input" min="1"></label>
+                        <label>归属地更新间隔<input type="text" id="cfg-geo-interval" class="input" placeholder="168h"></label>
+                        <label>内存上限(MB)<input type="number" id="cfg-max-mem" class="input" min="1"></label>
+                        <label>规则文件路径<input type="text" id="cfg-rules-file" class="input" placeholder="/etc/bulwark/rules.yaml"></label>
+                    </div>
+                    <div class="check-grid">
+                        <label><input type="checkbox" id="cfg-adaptive"> 自适应阈值</label>
+                        <label><input type="checkbox" id="cfg-reputation"> 启用信誉评分</label>
+                        <label><input type="checkbox" id="cfg-rl-enabled"> 启用限速响应</label>
+                        <label><input type="checkbox" id="cfg-rules-reload"> 规则自动重载</label>
+                        <label><input type="checkbox" id="cfg-geo-update"> 归属地自动更新</label>
+                    </div>
+                    <div class="toolbar" style="margin-bottom:0">
+                        <button id="config-save" class="btn btn-primary">保存并热加载</button>
+                        <span class="hint">敏感项（认证密码）请通过 config.yaml 或环境变量修改</span>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3>完整配置（只读）</h3>
+                    <pre id="config-json" class="code-block"></pre>
+                </div>
+            </section>
+
+            <!-- 诊断 -->
+            <section id="page-health" class="page">
+                <div class="toolbar">
+                    <button id="health-refresh" class="btn">刷新</button>
+                </div>
+                <div class="panel">
+                    <div id="health-info" class="kv-grid"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script src="/app.js"></script>
+</body>
+</html>

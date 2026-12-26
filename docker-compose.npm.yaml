@@ -1,0 +1,55 @@
+#==============================================================
+# 磐盾（Bulwark）+ Nginx Proxy Manager（NPM）协同部署
+# 用法：docker compose -f docker-compose.npm.yaml up -d
+# 拓扑：NPM 作为反向代理，其访问日志挂载给 Bulwark 分析并联动封禁
+#==============================================================
+services:
+  npm:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: npm
+    restart: unless-stopped
+    ports:
+      - "80:80"       # HTTP
+      - "443:443"     # HTTPS
+      - "81:81"       # NPM 管理面板
+    volumes:
+      - ./npm/data:/data
+      - ./npm/letsencrypt:/etc/letsencrypt
+      # NPM 访问日志写入共享目录，供 Bulwark 读取
+      - ./logs/npm:/logs/npm
+    networks:
+      - bulwark-net
+
+  bulwark:
+    image: ghcr.io/derkechen/bulwark:latest
+    container_name: bulwark
+    restart: unless-stopped
+    depends_on:
+      - npm
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - DAC_READ_SEARCH
+    environment:
+      - TZ=Asia/Shanghai
+      - BULWARK_DOCKER=1
+      - BULWARK_FIREWALL_CHAIN=DOCKER-USER
+      - BULWARK_WEB_LISTEN=127.0.0.1:9090
+      # 仅分析 NPM 日志目录
+      - BULWARK_LOGS=/logs/npm
+      - BULWARK_LOG_LEVEL=info
+    volumes:
+      - ./config:/config
+      - ./data:/data
+      - ./logs/npm:/logs/npm:ro   # 与 NPM 共享的访问日志（只读）
+    healthcheck:
+      test: ["CMD", "/app/bulwark", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+networks:
+  bulwark-net:
+    driver: bridge

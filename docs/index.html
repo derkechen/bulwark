@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>磐盾 Bulwark — 高性能单机 Web 应用防护系统（WAF）</title>
+<meta name="description" content="磐盾（Bulwark）是 Go 编写的轻量级单机 WAF：实时分析 Nginx/Apache 日志，规则引擎 + IP 信誉 + 自适应阈值 + 攻击链 + 地域策略多维研判，nftables 自动封禁，内嵌 Web 面板，零误封兜底。">
+<style>
+:root{
+  --bg:#0b0f14;--bg2:#111722;--card:#151c28;--line:#232c3d;
+  --fg:#e8ecf3;--muted:#93a0b4;--accent:#3b82f6;--accent2:#22d3ee;
+  --ok:#22c55e;--warn:#f59e0b;--danger:#ef4444;
+  --grad:linear-gradient(135deg,#3b82f6 0%,#22d3ee 100%);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:16px/1.75 -apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);background:rgba(11,15,20,.8);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{font-weight:700;font-size:20px;display:flex;align-items:center;gap:10px}
+.logo .shield{width:34px;height:34px;border-radius:9px;background:var(--grad);display:grid;place-items:center;font-size:18px}
+nav .links{display:flex;gap:28px;font-size:14px;color:var(--muted)}
+nav .links a{color:var(--muted)}
+nav .links a:hover{color:var(--fg);text-decoration:none}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid transparent;transition:.15s}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+.btn-primary{background:var(--grad);color:#fff;box-shadow:0 6px 24px rgba(59,130,246,.35)}
+.btn-ghost{border-color:var(--line);color:var(--fg)}
+.btn-sm{padding:8px 16px;font-size:13px;border-radius:8px}
+header.hero{padding:96px 0 72px;background:
+  radial-gradient(600px 300px at 20% 0%,rgba(59,130,246,.18),transparent),
+  radial-gradient(600px 300px at 80% 10%,rgba(34,211,238,.12),transparent)}
+.hero .tag{display:inline-block;font-size:13px;color:var(--accent2);border:1px solid rgba(34,211,238,.35);border-radius:999px;padding:4px 14px;margin-bottom:20px;background:rgba(34,211,238,.08)}
+.hero h1{font-size:52px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.hero h1 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{margin:20px 0 8px;font-size:19px;color:var(--muted);max-width:760px}
+.hero .cta{margin-top:32px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.hero .code{margin-top:34px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px 20px;font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#9ecbff;overflow-x:auto}
+.hero .code b{color:var(--muted);font-weight:400}
+section{padding:72px 0;border-top:1px solid var(--line)}
+h2{font-size:32px;font-weight:700;letter-spacing:-.01em;margin-bottom:12px}
+p.lead{color:var(--muted);font-size:17px;margin-bottom:40px;max-width:780px}
+.grid{display:grid;gap:18px}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
+.card .ico{font-size:26px;margin-bottom:12px}
+.card h3{font-size:17px;margin-bottom:8px}
+.card p{font-size:14px;color:var(--muted)}
+.flow{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:28px;font:13.5px/2 ui-monospace,SFMono-Regular,Menlo,monospace;color:#9ecbff;overflow-x:auto}
+.flow .n{color:var(--accent2);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:500;font-size:13px}
+td.c,th.c{text-align:center}
+.steps{counter-reset:s;display:grid;gap:16px}
+.step{display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 24px}
+.step::before{counter-increment:s;content:counter(s);flex:0 0 34px;height:34px;border-radius:50%;background:var(--grad);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+.step h3{font-size:16px;margin-bottom:4px}
+.step p{font-size:14px;color:var(--muted)}
+.step code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:13px;color:#9ecbff}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;text-align:center}
+.stat b{display:block;font-size:34px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{font-size:13px;color:var(--muted)}
+.banner{background:linear-gradient(135deg,rgba(59,130,246,.14),rgba(34,211,238,.1));border:1px solid rgba(59,130,246,.35);border-radius:16px;padding:40px;text-align:center}
+.banner h2{margin-bottom:8px}
+.banner p{color:var(--muted);margin-bottom:24px}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-size:13.5px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+@media(max-width:860px){.grid-3,.grid-2,.stats{grid-template-columns:1fr 1fr}.hero h1{font-size:38px}nav .links{display:none}}
+@media(max-width:560px){.grid-3,.grid-2,.stats{grid-template-columns:1fr}.hero h1{font-size:32px}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="logo"><span class="shield">🛡️</span>磐盾 Bulwark</div>
+    <div class="links">
+      <a href="#features">特性</a>
+      <a href="#arch">架构</a>
+      <a href="#quickstart">快速开始</a>
+      <a href="https://github.com/derkechen/bulwark/blob/main/docs/architecture.md">文档</a>
+    </div>
+    <a class="btn btn-primary btn-sm" href="https://github.com/derkechen/bulwark">⭐ GitHub</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">开源 · MIT · Go 单二进制</span>
+    <h1>给自建站装上<br><span class="grad">零误封兜底</span>的智能防护</h1>
+    <p class="sub">磐盾（Bulwark）实时分析 Nginx / Apache 访问日志，以规则引擎 + IP 信誉评分 + 自适应阈值 + 攻击链关联 + 地域策略多维研判攻击，经 nftables 自动封禁恶意 IP。单个静态二进制、内嵌 Web 管理面板、零外部运行时依赖。</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#quickstart">立即部署</a>
+      <a class="btn btn-ghost" href="https://github.com/derkechen/bulwark">⭐ GitHub 仓库</a>
+    </div>
+    <div class="code"><b># 一键安装（下载二进制 + 配置 systemd + 启动）</b><br>curl -fsSL https://get.bulwark.dev/install.sh | sudo bash<br><b># 或 Docker</b><br>docker compose up -d</div>
+  </div>
+</header>
+
+<section id="stats">
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b>~8MiB</b><span>单静态二进制</span></div>
+      <div class="stat"><b>&lt;50MiB</b><span>运行内存目标</span></div>
+      <div class="stat"><b>5+</b><span>维威胁研判</span></div>
+      <div class="stat"><b>0</b><span>外部运行时依赖</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>为什么是磐盾</h2>
+    <p class="lead">fail2ban 配置复杂、云 WAF 成本高且数据出境。磐盾用一颗 Go 二进制把"读日志 → 智能研判 → 封 IP → 可视化管理"这件事做到极致轻量，并把"不误伤正常业务"作为第一原则。</p>
+    <div class="grid grid-3">
+      <div class="card"><div class="ico">🧠</div><h3>多维智能研判</h3><p>YAML 规则引擎（路径/UA/状态码/方法/组合）+ IP 信誉评分（半衰期衰减）+ 自适应阈值（EWMA + Z-score）+ 攻击链关联 + 地域策略联动。</p></div>
+      <div class="card"><div class="ico">🎯</div><h3>零误封兜底</h3><p>白名单前置检查 + 分级响应（log/throttle/ban）；Web/API 加白单一 IP 时自动解除其现有封禁，误封一键挽回。</p></div>
+      <div class="card"><div class="ico">🖥️</div><h3>内嵌 Web 面板</h3><p>go:embed 前端零依赖：仪表盘、封禁/观察、白名单、地域、规则可视化编辑、配置表单化编辑；Basic Auth + CSRF + TOTP 二次验证。</p></div>
+      <div class="card"><div class="ico">🔥</div><h3>nftables 批量原子</h3><p>nftables 批量原子提交（默认）+ iptables 自动降级；IPv4/IPv6 双栈；段封禁聚合；meter 按源 IP 动态限速。</p></div>
+      <div class="card"><div class="ico">🌐</div><h3>本地归属地</h3><p>自包含 ip2region xdb 解析，离线查询、零外部依赖、无第三方限流；每 IP LRU 缓存；xdb 自动更新 + 手动刷新。</p></div>
+      <div class="card"><div class="ico">💾</div><h3>持久化与自愈</h3><p>bbolt 存储封禁/信誉/游标/指标/白名单；启动自动恢复未过期封禁（消除重启空窗期）；一致性在线快照自动备份。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="arch">
+  <div class="wrap">
+    <h2>处理流水线</h2>
+    <p class="lead">inotify 事件驱动而非定时全量扫描，资源占用与日志规模解耦。</p>
+    <div class="flow">
+Nginx / Apache 访问日志<br>
+&nbsp;&nbsp;│&nbsp;&nbsp;<span class="n">①</span> inotify 监听（轮转检测 + 游标恢复）<br>
+&nbsp;&nbsp;▼&nbsp;&nbsp;<span class="n">Parser</span> 多 worker 预编译正则解析 → 统一事件模型<br>
+&nbsp;&nbsp;▼&nbsp;&nbsp;<span class="n">Window</span> 环形桶滑动窗口聚合 + LRU 淘汰<br>
+&nbsp;&nbsp;▼&nbsp;&nbsp;<span class="n">Decider</span> 阈值 + 自适应基线 + 信誉升级 + 攻击链 + 地域策略<br>
+&nbsp;&nbsp;▼&nbsp;&nbsp;<span class="n">Firewall</span> nftables 批量原子提交 / iptables 降级（白名单前置）<br>
+&nbsp;&nbsp;▼&nbsp;&nbsp;<span class="n">Store</span> bbolt 持久化 + 启动自愈恢复 + 自动备份
+    </div>
+    <p style="margin-top:20px;font-size:14px;color:var(--muted)">旁路子系统：规则引擎（YAML 热更新）· 信誉评分 · 地域引擎（ip2region）· Web/API 服务。详见 <a href="https://github.com/derkechen/bulwark/blob/main/docs/architecture.md">架构设计</a>。</p>
+  </div>
+</section>
+
+<section id="quickstart">
+  <div class="wrap">
+    <h2>几分钟部署</h2>
+    <p class="lead">三步完成。支持 systemd 常驻或 Docker（host 网络 + NET_ADMIN）。</p>
+    <div class="steps">
+      <div class="step"><div><h3>安装</h3><p>一键脚本检测架构、下载二进制到 <code>/usr/local/bin</code>，执行 <code>bulwark install</code> 生成配置/规则并启用 systemd 服务。</p></div></div>
+      <div class="step"><div><h3>配置日志与白名单</h3><p>编辑 <code>/etc/bulwark/config.yaml</code> 指向 Nginx/Apache 日志目录，填入内网可信 IP；Docker 场景将防火墙链设为 <code>DOCKER-USER</code>。</p></div></div>
+      <div class="step"><div><h3>Web 面板管理</h3><p>访问 <code>http://&lt;服务器IP&gt;:9090</code>，查看仪表盘、封禁/观察列表，可视化编辑规则与配置，启用 TOTP 二次验证。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="banner">
+      <h2>今天就把攻击挡在门外</h2>
+      <p>开源免费 · MIT 协议 · 欢迎提 Issue 与 PR</p>
+      <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+        <a class="btn btn-primary" href="https://github.com/derkechen/bulwark">获取磐盾 Bulwark</a>
+        <a class="btn btn-ghost" href="https://github.com/derkechen/bulwark/blob/main/docs/configuration.md">阅读文档</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>© 2026 磐盾 Bulwark · MIT License</div>
+    <div><a href="https://github.com/derkechen/bulwark">GitHub</a> · <a href="https://github.com/derkechen/bulwark/blob/main/docs/architecture.md">文档</a> · <a href="https://github.com/derkechen/bulwark/issues">问题反馈</a></div>
+  </div>
+</footer>
+
+</body>
+</html>

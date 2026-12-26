@@ -1,0 +1,42 @@
+#==============================================================
+# 磐盾（Bulwark）单机部署 docker-compose
+# 用法：docker compose up -d
+# 关键：host 网络 + NET_ADMIN/NET_RAW 能力，才能操作宿主防火墙
+#==============================================================
+services:
+  bulwark:
+    image: ghcr.io/derkechen/bulwark:latest
+    container_name: bulwark
+    restart: unless-stopped
+    # host 网络：直接访问宿主 iptables/nftables 与宿主日志端口
+    network_mode: host
+    cap_add:
+      - NET_ADMIN     # 操作防火墙规则
+      - NET_RAW       # 原始套接字
+      - DAC_READ_SEARCH  # 读取宿主日志文件
+    environment:
+      - TZ=Asia/Shanghai
+      - BULWARK_DOCKER=1
+      # Docker 场景推荐挂到 DOCKER-USER 链，避免与宿主规则冲突
+      - BULWARK_FIREWALL_CHAIN=DOCKER-USER
+      # 面板默认仅监听本机，如需外网访问请自行改 0.0.0.0 并加认证
+      - BULWARK_WEB_LISTEN=127.0.0.1:9090
+      - BULWARK_LOG_LEVEL=info
+    volumes:
+      - ./config:/config              # 配置与规则
+      - ./data:/data                  # 持久化数据 + xdb + 备份
+      - /var/log:/logs:ro             # 宿主日志（只读）
+      # 常见 Web 服务日志目录（按需取消注释）
+      # - /var/log/nginx:/logs/nginx:ro
+      # - /var/log/apache2:/logs/apache2:ro
+    healthcheck:
+      test: ["CMD", "/app/bulwark", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

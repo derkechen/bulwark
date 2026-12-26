@@ -1,0 +1,31 @@
+[Unit]
+Description=Bulwark(磐盾) - 高性能单机 Web 应用防护系统
+Documentation=https://github.com/derkechen/bulwark
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/bulwark daemon
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5s
+
+# 资源限制
+MemoryMax=128M
+CPUQuota=20%
+TasksMax=32
+
+# 安全加固（需 root 操作 nftables，故 NoNewPrivileges=false）
+NoNewPrivileges=false
+ProtectSystem=strict
+ReadWritePaths=/etc/bulwark /var/lib/bulwark /var/log/bulwark
+ProtectHome=read-only
+PrivateTmp=true
+
+# 能力（仅保留防火墙操作与日志读取所需）
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_DAC_READ_SEARCH
+
+[Install]
+WantedBy=multi-user.target
